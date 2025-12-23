@@ -5,8 +5,8 @@
 **Procedural horizontal path generation that actually works.**
 
 [![Go Version](https://img.shields.io/badge/Go-1.21+-00ADD8?style=flat&logo=go)](https://go.dev)
-[![Test Coverage](https://img.shields.io/badge/coverage-78%25-brightgreen)](.)
-[![Tests](https://img.shields.io/badge/tests-49%20passing-brightgreen)](.)
+[![Test Coverage](https://img.shields.io/badge/coverage-78%25-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/tests-49%20passing-brightgreen)](#testing)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ```
@@ -42,12 +42,25 @@ You need procedurally generated **horizontal paths** for your game, visualizatio
 
 **Result:** Infinite variety. Zero failures. Full control over visual style.
 
+### Why This Approach?
+
+Alternative methods exist for procedural path generation:
+
+| Approach                | Trade-off                                                                 |
+|-------------------------|---------------------------------------------------------------------------|
+| Wave Function Collapse  | Powerful but complex to implement, debug, and tune constraints            |
+| L-systems               | Great for organic growth, harder to guarantee endpoint connectivity       |
+| A* / Dijkstra variants  | Optimal paths but require pre-built graphs, less visual variety           |
+| Perlin noise + carving  | Natural-looking but unpredictable connectivity, requires post-validation  |
+
+This tile-based approach prioritizes **simplicity and reliability**. The algorithm is straightforward to understand, test, and extend. Complexity grows linearly with the tile set, not exponentially with edge cases. The cost of more sophisticated methods is often hidden in debugging time, edge case handling, and test coverage requirements.
+
 ---
 
 ## Quick Start
 
 ```bash
-git clone https://github.com/user/random-path-generator.git
+git clone https://github.com/psenger/random-path-generator.git
 cd random-path-generator
 
 # Generate path with defaults (20x10 grid, left-to-right)
@@ -300,10 +313,10 @@ Use these types to tell your rendering engine what each cell represents:
 | `EXIT`       | Path exit point (right edge)         |
 | `STRAIGHT_H` | Horizontal line segment              |
 | `STRAIGHT_V` | Vertical line segment                |
-| `CORNER_NW`  | Corner turning north then west       |
-| `CORNER_NE`  | Corner turning north then east       |
-| `CORNER_SW`  | Corner turning south then west       |
-| `CORNER_SE`  | Corner turning south then east       |
+| `CORNER_NW`  | Corner connecting south and east (└) |
+| `CORNER_NE`  | Corner connecting south and west (┘) |
+| `CORNER_SW`  | Corner connecting north and east (┌) |
+| `CORNER_SE`  | Corner connecting north and west (┐) |
 | *custom*     | Add your own types for special tiles |
 
 ---
@@ -390,8 +403,8 @@ for _, wp := range solution.Waypoints {
 type Direction int
 
 const (
-    LeftToRight Direction = iota  // ENTRY at x=0, EXIT at x=width
-    RightToLeft                   // EXIT at x=width, ENTRY at x=0
+    LeftToRight Direction = iota  // ENTRY at x=0, EXIT at x=width-1
+    RightToLeft                   // EXIT at x=width-1, ENTRY at x=0
 )
 
 // Solution contains the generated path
@@ -459,17 +472,18 @@ go test -bench=. ./...
 
 ```
 .
-+-- main.go           # All source code (~580 lines)
-+-- main_test.go      # Test suite (~1200 lines)
-+-- tiles/            # 18 pre-built tile definitions
-|   +-- small-line.md
-|   +-- small-wave.md
-|   +-- aztec.md
-|   +-- crazy-ivan.md
-|   +-- ...
-+-- go.mod
-+-- go.sum
-+-- README.md
+├── main.go            # All source code (~580 lines)
+├── main_test.go       # Test suite (~1200 lines)
+├── tiles/             # 18 pre-built tile definitions
+│   ├── small-line.md
+│   ├── small-wave.md
+│   ├── aztec.md
+│   ├── crazy-ivan.md
+│   └── ...
+├── go.mod
+├── go.sum
+├── CONTRIBUTING.md
+└── README.md
 ```
 
 ---
@@ -506,20 +520,44 @@ go test -bench=. ./...
 
 ## Contributing
 
-```bash
-git checkout -b feature/awesome-tile
-go test ./...
-# Submit PR
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, guidelines, and how to submit pull requests.
 
-### Roadmap
+---
 
-- [x] CLI flags for grid dimensions
-- [ ] CLI flag for random seed
-- [ ] SVG/PNG image output
-- [ ] Vertical path support (top-to-bottom)
-- [ ] Runtime tile rotation/flipping
-- [ ] Web-based playground
+## Future Work
+
+### Vertical Path Generation
+
+Extend the generator to support vertical paths in addition to the current horizontal-only implementation.
+
+| Direction     | Start                  | End                    | Tile Requirements                      |
+|---------------|------------------------|------------------------|----------------------------------------|
+| Top to Bottom | Top edge (y=0)         | Bottom edge (y=height) | ENTRY on top edge, EXIT on bottom edge |
+| Bottom to Top | Bottom edge (y=height) | Top edge (y=0)         | ENTRY on bottom edge, EXIT on top edge |
+
+**Implementation requirements:**
+- New tile set with entry/exit points on top and bottom edges
+- Modified algorithm to traverse vertically instead of horizontally
+- New CLI flags (`-ttb`, `-btt`) for direction selection
+
+### Path Crossing
+
+Enable paths to intersect without requiring crossings to be pre-built into individual tiles.
+
+**Current behavior:** Paths can only cross where a tile explicitly includes a crossing pattern baked into its ASCII art.
+
+**Proposed approaches:**
+
+| Approach                    | Description                                                                 | Complexity |
+|-----------------------------|-----------------------------------------------------------------------------|------------|
+| Crossing tiles              | Dedicated tiles with pre-built intersections (`┼`, `╬`, `╳`)                | Low        |
+| Dynamic crossing detection  | Algorithm detects intersections and inserts appropriate crossing tiles      | Medium     |
+| Multi-layer compositing     | Generate paths on separate layers, composite with crossing markers          | High       |
+
+**Use cases:**
+- Multiple simultaneous routes across the same grid
+- Paths that weave over/under each other
+- Complex network topologies (circuit boards, pipe systems, dungeon layouts)
 
 ---
 
